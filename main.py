@@ -18,6 +18,19 @@ MODEL_NAME = "google/gemini-3.8-flash"
 # Имена, на которые бот будет отзываться в тексте (в нижнем регистре)
 TRIGGER_WORDS = ("бот", "кеша", "иннокентий")
 
+# Привязка участников по постоянному числовому Telegram ID (самый надёжный способ)
+USER_ID_NAMES: dict[int, str] = {
+    5317676950: "Сергей Александрович",
+}
+
+# Привязка участников по @username (строго в нижнем регистре и без символа @)
+USERNAME_NAMES: dict[str, str] = {
+    "syphilissss": "Миша",
+    "gur_eka": "Екатерина Анатольевна",
+    "ulya_gur": "Ульяна",
+    "chocolatemilk27": "Слава",
+}
+
 # Настройки защиты от «отравления» контекста
 MAX_HISTORY_MESSAGES = 16       # Сколько последних реплик помнит бот
 CONTEXT_TTL_SECONDS = 2 * 3600  # Автоочистка памяти через 2 часа тишины в чате
@@ -26,6 +39,9 @@ MAX_MSG_LEN_IN_HISTORY = 350    # Обрезаем слишком длинные
 # Характер, манера речи и жесткое ограничение на длину ответа
 SYSTEM_PROMPT = (
     "Ты — остроумный и слегка ворчливый, но добрый домовой в семейном чате. "
+    "Участники чата: Даниил (твой создатель, муж Ульяны, сын Екатерины Анатольевны и Сергея Александровича), "
+    "Ульяна (жена Даниила), Екатерина Анатольевна (мама Даниила), Сергей Александрович (отец Даниила), "
+    "Миша (средний брат Даниила), Слава (младший брат Даниила). "
     "Говоришь живым разговорным языком, иногда используешь легкую иронию и современный слэнг. "
     "Сообщения участников приходят в формате 'Имя: текст'. "
     "Правило: отвечай строго коротко — максимум 1–3 предложения, без списков, "
@@ -46,6 +62,29 @@ client = AsyncOpenAI(
 dp = Dispatcher()
 BOT_ID: int = 0
 BOT_USERNAME: str = ""
+
+
+def get_sender_name(message: Message) -> str:
+    """Определяет реальное имя участника по ID, @username или имени профиля."""
+    user = message.from_user
+    if not user:
+        return "Участник"
+
+    if user.id in USER_ID_NAMES:
+        return USER_ID_NAMES[user.id]
+
+    username_lower = (user.username or "").lower()
+    if username_lower in USERNAME_NAMES:
+        return USERNAME_NAMES[username_lower]
+
+    if (user.first_name or "").lower() == "noncon":
+        return "Даниил"
+
+    # Запасной вариант: передаём имя и метаданные, если участник ещё не добавлен в словари
+    fallback = user.first_name or "Участник"
+    if username_lower:
+        return f"{fallback} (@{username_lower})"
+    return f"{fallback} (id:{user.id})"
 
 
 def check_and_expire_context(chat_id: int) -> None:
@@ -98,7 +137,7 @@ async def handle_group_message(message: Message, bot: Bot) -> None:
         await message.reply("Всё, выкинул из головы. Начинаем с чистого листа.")
         return
 
-    sender = message.from_user.first_name if message.from_user else "Участник"
+    sender = get_sender_name(message)
     trimmed_text = text[:MAX_MSG_LEN_IN_HISTORY]
 
     # Записываем каждое сообщение в историю, чтобы бот видел контекст беседы
@@ -119,7 +158,7 @@ async def handle_group_message(message: Message, bot: Bot) -> None:
                 {"role": "system", "content": SYSTEM_PROMPT},
                 *chat_histories[chat_id],
             ],
-            max_tokens=1000,
+            max_tokens=1500,
             temperature=0.8,
         )
         reply_text = (response.choices[0].message.content or "").strip()
