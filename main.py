@@ -13,7 +13,7 @@ TELEGRAM_TOKEN = os.getenv("BOT_TOKEN") or os.getenv("TELEGRAM_TOKEN") or ""
 API_KEY = os.getenv("OPENROUTER_API_KEY") or ""
 
 BASE_URL = "https://openrouter.ai/api/v1"
-MODEL_NAME = "google/gemini-3.6-flash"
+MODEL_NAME = "google/gemini-3.8-flash"
 
 # Имена, на которые бот будет отзываться в тексте (в нижнем регистре)
 TRIGGER_WORDS = ("бот", "кеша", "иннокентий")
